@@ -1,0 +1,9 @@
+{
+  "name": "ps1-mac-studio",
+  "version": "1.0.0",
+  "description": "macOS Zsh PS1 / PROMPT Editor & Visual Builder with automatic backups",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>macOS Zsh Prompt Studio — Dein Prompt mit Fill (───) & Farben</title>
+  <style>
+    :root {
+      --bg-primary: #0d1117;
+      --bg-secondary: #161b22;
+      --bg-card: #1c2129;
+      --bg-input: #090d13;
+      --border: #30363d;
+      --text-main: #e6edf3;
+      --text-muted: #8b949e;
+      --accent: #58a6ff;
+      --success: #2ea043;
+      --warning: #d29922;
+      --danger: #f85149;
+      --font-mono: 'SF Mono', 'JetBrains Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
+      --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      padding-bottom: 60px;
+    }
+
+    header {
+      background: #161b22;
+      border-bottom: 1px solid var(--border);
+      padding: 16px 28px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: linear-gradient(135deg, #238636, #1f6feb);
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--font-mono); font-weight: 700; color: #fff;
+    }
+    .brand h1 { font-size: 1.15rem; }
+    .brand p { font-size: 0.8rem; color: var(--text-muted); }
+
+    .container {
+      max-width: 1280px;
+      margin: 24px auto;
+      padding: 0 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .card {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(88, 166, 255, 0.15);
+      color: var(--accent);
+      border: 1px solid rgba(88, 166, 255, 0.3);
+    }
+
+    .badge-2line {
+      background: rgba(188, 140, 255, 0.15);
+      color: #d2a8ff;
+      border-color: rgba(188, 140, 255, 0.35);
+    }
+
+    button {
+      cursor: pointer;
+      font-family: var(--font-sans);
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 8px 15px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-main);
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    button:hover { border-color: var(--text-muted); background: #262c36; }
+
+    .btn-primary {
+      background: var(--success);
+      border-color: rgba(240, 246, 252, 0.15);
+      color: #fff;
+      font-size: 0.92rem;
+      padding: 10px 20px;
+    }
+    .btn-primary:hover { background: #3fb950; }
+
+    /* HERO GRID: TERMINAL PREVIEW + CODE / SED */
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+    @media (max-width: 960px) { .hero-grid { grid-template-columns: 1fr; } }
+
+    .terminal-window {
+      background: #0b0e14;
+      border: 1px solid #30363d;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .terminal-titlebar {
+      background: #1e242c;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #2b313a;
+    }
+
+    .traffic-lights { display: flex; gap: 7px; }
+    .light { width: 12px; height: 12px; border-radius: 50%; }
+    .light.red { background: #ff5f56; }
+    .light.yellow { background: #ffbd2e; }
+    .light.green { background: #27c93f; }
+
+    .terminal-title {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    .terminal-body {
+      padding: 20px;
+      font-family: var(--font-mono);
+      font-size: 0.96rem;
+      line-height: 1.65;
+      white-space: pre-wrap;
+      word-break: break-all;
+      flex: 1;
+    }
+
+    .terminal-cursor {
+      display: inline-block;
+      width: 9px;
+      height: 17px;
+      background: #58a6ff;
+      vertical-align: text-bottom;
+      margin-left: 2px;
+      animation: blink 1s step-end infinite;
+    }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+    .code-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .code-pre {
+      background: #070a0e;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      padding: 11px 13px;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: #79c0ff;
+      white-space: pre-wrap;
+      word-break: break-all;
+      line-height: 1.5;
+    }
+
+    .sed-pre {
+      background: #070a0e;
+      border: 1px dashed #3fb950;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: #7ee787;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    /* Color Swatch Pickers for Mike's 9 variables */
+    .color-picker-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(275px, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .color-group {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+
+    .color-group-header {
+      font-size: 0.81rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .swatch-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .color-swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      cursor: pointer;
+      border: 2px solid rgba(255, 255, 255, 0.15);
+      transition: transform 0.12s, border-color 0.12s;
+    }
+    .color-swatch:hover { transform: scale(1.15); }
+    .color-swatch.active {
+      border-color: #ffffff;
+      box-shadow: 0 0 0 2px var(--accent);
+      transform: scale(1.1);
+    }
+
+    /* Preset Gallery */
+    .presets-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(540px, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 650px) { .presets-grid { grid-template-columns: 1fr; } }
+
+    .preset-card {
+      background: var(--bg-card);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .preset-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+    .preset-card.active {
+      border-color: var(--success);
+      background: rgba(46, 160, 67, 0.08);
+    }
+
+    .mini-terminal {
+      background: #0b0e14;
+      border: 1px solid #2b313a;
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      overflow-x: auto;
+    }
+
+    .mini-code {
+      background: #12171f;
+      border: 1px solid #262c36;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: #8b949e;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 900px) { .two-col { grid-template-columns: 1fr; } }
+
+    .cheatsheet-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    .cheatsheet-table th, .cheatsheet-table td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .cheatsheet-table code {
+      font-family: var(--font-mono);
+      color: #ff7b72;
+      background: rgba(255, 123, 114, 0.12);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .backup-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 0.82rem;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #161b22;
+      border: 2px solid var(--success);
+      color: var(--text-main);
+      padding: 14px 20px;
+      border-radius: 10px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+      display: none;
+      align-items: center;
+      gap: 10px;
+      z-index: 1000;
+      font-size: 0.9rem;
+    }
+    .toast.show { display: flex; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <div class="brand-icon">───</div>
+      <div>
+        <h1>macOS Zsh Prompt Studio — Dein <code>prompt_command</code> mit Fill (───)</h1>
+        <p>Liest deine Zeilen 374–432 aus <code>~/.zshrc</code> aus • Vorschau + Zeilenangabe + <code>sed</code>-Befehl + Backup</p>
+      </div>
+    </div>
+    <div style="display: flex; gap: 10px; align-items: center;">
+      <span class="badge" id="statusBadge">~/.zshrc Zeilen 374–432 geladen</span>
+      <button onclick="triggerManualBackup()">🛡️ Jetzt Backup machen</button>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- 1. LIVE VORSCHAU DEINES PROMPTS MIT FILL ────────── + ZEILEN/SED CODE -->
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">👀 1. Dein eigener Prompt mit <code>──────</code> Fill-Linie, Git-Branch & Datum/Uhrzeit</div>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <button onclick="setLineMode(2)" id="btn2Line" style="border-color: var(--accent);">━━ 2 Zeilen (Standard)</button>
+          <button onclick="setLineMode(1)" id="btn1Line">━ 1 Zeile</button>
+        </div>
+      </div>
+
+      <div class="hero-grid">
+        <!-- LINKS: Echte Vorschau mit Fill ────── -->
+        <div>
+          <div style="font-size: 0.81rem; color: var(--text-muted); margin-bottom: 8px; font-weight: 600;">
+            🖥️ LIVE-VORSCHAU DEINES PROMPTS (INKL. <code>──────</code> FILL, GIT &amp; FEHLER-CODE):
+          </div>
+          <div class="terminal-window">
+            <div class="terminal-titlebar">
+              <div class="traffic-lights">
+                <div class="light red"></div>
+                <div class="light yellow"></div>
+                <div class="light green"></div>
+              </div>
+              <div class="terminal-title">mike@MacBook-Pro:~/Desktop/myAPP/PS1-Mac</div>
+              <div style="width: 36px;"></div>
+            </div>
+            <div class="terminal-body" id="mainTerminalPreview"></div>
+          </div>
+        </div>
+
+        <!-- RECHTS: Deine Zeilen 377-385 in ~/.zshrc + fertiger sed Befehl -->
+        <div class="code-box">
+          <div>
+            <div style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 5px; font-weight: 600;">
+              📍 DEINE FARB-VARIABLEN IN <code>~/.zshrc</code> (ZEILE 378–386):
+            </div>
+            <div class="code-pre" id="zshrcVarsPreview"></div>
+
+            <div style="font-size: 0.8rem; color: var(--text-muted); margin: 10px 0 5px; font-weight: 600;">
+              ⚡ FERTIGER <code>sed</code>-BEFEHL (INKL. DATUMS-BACKUP):
+            </div>
+            <div class="sed-pre" id="sedCommandPreview"></div>
+          </div>
+
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button class="btn-primary" style="flex: 1; justify-content: center;" onclick="saveColorsToZshrc()">
+              💾 Backup erstellen &amp; direkt in ~/.zshrc speichern
+            </button>
+            <button onclick="copySedCommand()">
+              📋 sed-Befehl kopieren
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- FARB-REGLER FÜR DEINE VARIABLEN (Zeile 378 bis 386) -->
+      <div class="color-picker-grid">
+        <div class="color-group">
+          <div class="color-group-header">
+            <span>👤 Zeile 378: <code>user_color</code> (mike)</span>
+            <span class="badge" id="lbl_user_color">215</span>
+          </div>
+          <div class="swatch-list" id="sw_user_color"></div>
+        </div>
+
+        <div class="color-group">
+          <div class="color-group-header">
+            <span>＠ Zeile 379: <code>at_color</code> (@)</span>
+            <span class="badge" id="lbl_at_color">209</span>
+          </div>
+          <div class="swatch-list" id="sw_at_color"></div>
+        </div>
+
+        <div class="color-group">
+          <div class="color-group-header">
+            <span>💻 Zeile 380: <code>host_color</code> (Mac)</span>
+            <span class="badge" id="lbl_host_color">203</span>
+          </div>
+          <div class="swatch-list" id="sw_host_color"></div>
+        </div>
+
+        <div class="color-group">
+          <div class="color-group-header">
+            <span>📁 Zeile 381: <code>path_color</code> (Pfad)</span>
+            <span class="badge" id="lbl_path_color">117</span>
+          </div>
+          <div class="swatch-list" id="sw_path_color"></div>
+        </div>
+
+        <div class="color-group">
+          <div class="color-group-header">
+            <span>🌿 Zeile 384: <code>git_color</code> (main)</span>
+            <span class="badge" id="lbl_git_color">220</span>
+          </div>
+          <div class="swatch-list" id="sw_git_color"></div>
+        </div>
+
+        <div class="color-group">
+          <div class="color-group-header">
+            <span>➖ Zeile 383: <code>fill_color</code> (──────)</span>
+            <span class="badge" id="lbl_fill_color">240</span>
+          </div>
+          <div class="swatch-list" id="sw_fill_color"></div>
+        </div>
+
+        <div class="color-group">
+          <div class="color-group-header">
+            <span>🕒 Zeile 382: <code>time_color</code> (Datum/Zeit)</span>
+            <span class="badge" id="lbl_time_color">244</span>
+          </div>
+          <div class="swatch-list" id="sw_time_color"></div>
+        </div>
+
+        <div class="color-group">
+          <div class="color-group-header">
+            <span>➜ Zeile 386: <code>arrow_color</code> (Pfeil ➜)</span>
+            <span class="badge" id="lbl_arrow_color">226</span>
+          </div>
+          <div class="swatch-list" id="sw_arrow_color"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. BEISPIELE MIT DEINEM FILL-PROMPT (──────) + KLASSISCHE PS1 BEISPIELE -->
+    <section class="card">
+      <div class="card-header">
+        <div class="card-title">🎨 2. Farb-Designs für deinen <code>──────</code> Fill-Prompt (Klicken zum Auswählen)</div>
+        <span class="badge">Vorschau + Zeilen-Werte</span>
+      </div>
+      <div class="presets-grid" id="fillPresetsGallery"></div>
+    </section>
+
+    <!-- 3. ERKLÄRUNG DEINES PROMPTS & DATIERTE BACKUPS -->
+    <div class="two-col">
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">📖 So ist dein <code>prompt_command</code> in <code>~/.zshrc</code> aufgebaut</div>
+          <span class="badge">Zeilen 374–432</span>
+        </div>
+        <table class="cheatsheet-table">
+          <thead>
+            <tr>
+              <th>Zeile</th>
+              <th>Variable in deiner <code>.zshrc</code></th>
+              <th>Aufgabe</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Zeile 378</strong></td>
+              <td><code>local user_color='%F{215}'</code></td>
+              <td>Farbe für deinen Usernamen (<code>$USER</code> = mike)</td>
+            </tr>
+            <tr>
+              <td><strong>Zeile 379</strong></td>
+              <td><code>local at_color='%F{209}'</code></td>
+              <td>Farbe für das <code>@</code>-Zeichen zwischen User und Mac</td>
+            </tr>
+            <tr>
+              <td><strong>Zeile 380</strong></td>
+              <td><code>local host_color='%F{203}'</code></td>
+              <td>Farbe für den Mac-Namen (<code>$HOST</code>)</td>
+            </tr>
+            <tr>
+              <td><strong>Zeile 381</strong></td>
+              <td><code>local path_color='%F{117}'</code></td>
+              <td>Farbe für den Ordnerpfad (<code>~/Desktop/...</code>)</td>
+            </tr>
+            <tr>
+              <td><strong>Zeile 382</strong></td>
+              <td><code>local time_color='%F{244}'</code></td>
+              <td>Farbe für Datum &amp; Uhrzeit rechts außen (<code>27.11 10:40</code>)</td>
+            </tr>
+            <tr>
+              <td><strong>Zeile 383</strong></td>
+              <td><code>local fill_color='%F{240}'</code></td>
+              <td>Farbe für die durchgezogene Fülllinie <code>────────────</code></td>
+            </tr>
+            <tr>
+              <td><strong>Zeile 384</strong></td>
+              <td><code>local git_color='%F{220}'</code></td>
+              <td>Farbe für den aktuellen Git-Branch <code>(main)</code></td>
+            </tr>
+            <tr>
+              <td><strong>Zeile 385</strong></td>
+              <td><code>local status_color='%F{196}'</code></td>
+              <td>Farbe für den Fehler-Exit-Code <code>[1]</code>, falls ein Befehl fehlschlägt</td>
+            </tr>
+            <tr>
+              <td><strong>Zeile 386</strong></td>
+              <td><code>local arrow_color='%F{226}%B'</code></td>
+              <td>Farbe (+ Fett) für den Pfeil <code>➜</code> in der 2. Zeile</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">🕰️ Deine datierten Backups</div>
+          <span class="badge" id="backupCountBadge">0 Backups</span>
+        </div>
+        <p style="font-size: 0.81rem; color: var(--text-muted); margin-bottom: 12px;">
+          Vor jeder Speicherung wird automatisch eine Kopie deiner <code>~/.zshrc</code> mit Datum &amp; Uhrzeit angelegt:
+        </p>
+        <div id="backupListContainer" style="max-height: 320px; overflow-y: auto;"></div>
+      </section>
+    </div>
+
+  </main>
+
+  <div class="toast" id="toastBox">
+    <span id="toastIcon">✅</span>
+    <span id="toastText">Gespeichert!</span>
+  </div>
+
+  <script>
+    const PALETTE = [
+      { code: '39',    label: 'Apple-Blau (39)',   css: '#00afff' },
+      { code: '33',    label: 'Kräftiges Blau (33)',css: '#0087ff' },
+      { code: '75',    label: 'Eisblau (75)',      css: '#5fafff' },
+      { code: '117',   label: 'Hellblau (117)',    css: '#87d7ff' },
+      { code: '215',   label: 'Pfirsich (215)',    css: '#ffaf5f' },
+      { code: '209',   label: 'Lachs-Orange (209)',css: '#ff875f' },
+      { code: '203',   label: 'Koralle (203)',     css: '#ff5f5f' },
+      { code: '196',   label: 'Signal-Rot (196)',  css: '#ff0000' },
+      { code: '82',    label: 'Lima-Grün (82)',    css: '#5fff00' },
+      { code: '48',    label: 'Smaragd (48)',      css: '#00ff87' },
+      { code: '51',    label: 'Neon-Cyan (51)',    css: '#00ffff' },
+      { code: '220',   label: 'Gold-Gelb (220)',   css: '#ffd700' },
+      { code: '226',   label: 'Hellgelb (226)',    css: '#ffff00' },
+      { code: '141',   label: 'Lavendel (141)',    css: '#af87ff' },
+      { code: '197',   label: 'Pink (197)',        css: '#ff005f' },
+      { code: '250',   label: 'Hellgrau (250)',    css: '#bcbcbc' },
+      { code: '244',   label: 'Mittelgrau (244)',  css: '#808080' },
+      { code: '240',   label: 'Dunkelgrau (240)',  css: '#585858' },
+      { code: '237',   label: 'Anthrazit (237)',   css: '#3a3a3a' }
+    ];
+
+    const COLOR_CSS = {};
+    PALETTE.forEach(p => { COLOR_CSS[p.code] = p.css; });
+    COLOR_CSS['blue'] = '#58a6ff';
+    COLOR_CSS['green'] = '#3fb950';
+    COLOR_CSS['yellow'] = '#e3b341';
+    COLOR_CSS['red'] = '#ff7b72';
+    COLOR_CSS['cyan'] = '#39c5cf';
+    COLOR_CSS['magenta'] = '#bc8cff';
+
+    // Current active colors matching Mike's .zshrc lines 378-386
+    let state = {
+      lineMode: 2,
+      colors: {
+        user_color: '215',
+        at_color: '209',
+        host_color: '203',
+        path_color: '117',
+        time_color: '244',
+        fill_color: '240',
+        git_color: '220',
+        status_color: '196',
+        arrow_color: '226'
+      },
+      originalColors: {
+        user_color: '215',
+        at_color: '209',
+        host_color: '203',
+        path_color: '117',
+        time_color: '244',
+        fill_color: '240',
+        git_color: '220',
+        status_color: '196',
+        arrow_color: '226'
+      }
+    };
+
+    // Preset Themes specifically for Mike's Fill (──────) Prompt!
+    const FILL_THEMES = [
+      {
+        name: '1. 🔵 Dein Prompt — aber User in Blau (39)',
+        desc: 'Alles wie dein Original-Prompt, nur der User (Zeile 378) ist kräftig Blau (%F{39})',
+        lineMode: 2,
+        colors: { user_color: '39', at_color: '209', host_color: '203', path_color: '117', time_color: '244', fill_color: '240', git_color: '220', status_color: '196', arrow_color: '226' }
+      },
+      {
+        name: '2. 🍑 Dein aktuelles Original (Warm-Töne aus deiner .zshrc)',
+        desc: 'User Pfirsich (215), @ Orange (209), Mac Koralle (203), Pfad Hellblau (117), Git Gelb (220)',
+        lineMode: 2,
+        colors: { user_color: '215', at_color: '209', host_color: '203', path_color: '117', time_color: '244', fill_color: '240', git_color: '220', status_color: '196', arrow_color: '226' }
+      },
+      {
+        name: '3. 🌊 Ocean Blue & Cyan (Kühles Blau-Design mit Fill ───)',
+        desc: 'User Kräftig-Blau (33), @ Eisblau (75), Mac Neon-Cyan (51), Pfad Smaragd (48), Pfeil Cyan (51)',
+        lineMode: 2,
+        colors: { user_color: '33', at_color: '75', host_color: '51', path_color: '48', time_color: '244', fill_color: '240', git_color: '220', status_color: '196', arrow_color: '51' }
+      },
+      {
+        name: '4. 🍏 Matrix / Hacker Green (Mit Fill ───)',
+        desc: 'User Lima-Grün (82), Mac Smaragd (48), Pfad Hellblau (117), Git Gold (220), Pfeil Grün (82)',
+        lineMode: 2,
+        colors: { user_color: '82', at_color: '244', host_color: '48', path_color: '117', time_color: '244', fill_color: '237', git_color: '220', status_color: '196', arrow_color: '82' }
+      },
+      {
+        name: '5. 💜 Cyberpunk Neon (Pink, Lavendel & Blau mit Fill ───)',
+        desc: 'User Apple-Blau (39), @ Pink (197), Mac Lavendel (141), Pfad Gold-Gelb (220), Pfeil Pink (197)',
+        lineMode: 2,
+        colors: { user_color: '39', at_color: '197', host_color: '141', path_color: '220', time_color: '244', fill_color: '240', git_color: '51', status_color: '196', arrow_color: '197' }
+      },
+      {
+        name: '6. ⚡ Dein Fill-Prompt als 1-Zeiler (Kompakt in 1 Zeile)',
+        desc: 'Dein kompletter Prompt mit ─── Fill-Linie und Uhrzeit rechts, aber der Pfeil ➜ direkt dahinter',
+        lineMode: 1,
+        colors: { user_color: '39', at_color: '209', host_color: '203', path_color: '117', time_color: '244', fill_color: '240', git_color: '220', status_color: '196', arrow_color: '82' }
+      }
+    ];
+
+    function cssFor(code) {
+      return COLOR_CSS[code] || '#e6edf3';
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function getFormattedDateNow() {
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      return `${pad(now.getDate())}.${pad(now.getMonth() + 1)} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    }
+
+    /**
+     * Renders Mike's exact prompt_command layout:
+     * ${user}${at}@${host}:${path} (${branch}) [${exit}] ─────────────── ${time}
+     * ➜ 
+     */
+    function renderMikeFillPromptHtml(colors, lineMode = 2, showSimulatedError = false, fillWidth = 22) {
+      const uCss = cssFor(colors.user_color);
+      const atCss = cssFor(colors.at_color);
+      const hCss = cssFor(colors.host_color);
+      const pCss = cssFor(colors.path_color);
+      const gCss = cssFor(colors.git_color);
+      const sCss = cssFor(colors.status_color);
+      const fCss = cssFor(colors.fill_color);
+      const tCss = cssFor(colors.time_color);
+      const aCss = cssFor(colors.arrow_color);
+
+      const timeStr = getFormattedDateNow();
+      const fillLine = '─'.repeat(fillWidth);
+
+      let line1 =
+        `<span style="color:${uCss}">mike</span>` +
+        `<span style="color:${atCss}">@</span>` +
+        `<span style="color:${hCss}">MacBook-Pro</span>` +
+        `:` +
+        `<span style="color:${pCss}">~/Desktop/myAPP/PS1-Mac</span>` +
+        ` <span style="color:${gCss}">(main)</span>`;
+
+      if (showSimulatedError) {
+        line1 += ` <span style="color:${sCss}">[127]</span>`;
+      }
+
+      line1 +=
+        ` <span style="color:${fCss}">${fillLine}</span> ` +
+        `<span style="color:${tCss}">${timeStr}</span>`;
+
+      const arrow = `<span style="color:${aCss};font-weight:700;">➜</span> `;
+
+      return lineMode === 2 ? `${line1}\n${arrow}` : `${line1} ${arrow}`;
+    }
+
+    function setLineMode(mode) {
+      state.lineMode = mode;
+      document.getElementById('btn2Line').style.borderColor = mode === 2 ? 'var(--accent)' : 'var(--border)';
+      document.getElementById('btn1Line').style.borderColor = mode === 1 ? 'var(--accent)' : 'var(--border)';
+      updateUI();
+    }
+
+    function renderAllSwatches() {
+      const keys = ['user_color', 'at_color', 'host_color', 'path_color', 'git_color', 'fill_color', 'time_color', 'arrow_color'];
+      keys.forEach(key => {
+        const container = document.getElementById('sw_' + key);
+        const label = document.getElementById('lbl_' + key);
+        if (!container) return;
+        container.innerHTML = '';
+        label.textContent = `%F{${state.colors[key]}}`;
+
+        PALETTE.forEach(p => {
+          const sw = document.createElement('div');
+          sw.className = 'color-swatch' + (state.colors[key] === p.code ? ' active' : '');
+          sw.style.backgroundColor = p.css;
+          sw.title = `${p.label} -> %F{${p.code}}`;
+          sw.onclick = () => {
+            state.colors[key] = p.code;
+            updateUI();
+          };
+          container.appendChild(sw);
+        });
+      });
+    }
+
+    function updateUI() {
+      renderAllSwatches();
+
+      // 1. Update Main Terminal Preview (Normal command + command with exit code)
+      const promptNormal = renderMikeFillPromptHtml(state.colors, state.lineMode, false, 24);
+      const promptAfterErr = renderMikeFillPromptHtml(state.colors, state.lineMode, true, 18);
+
+      document.getElementById('mainTerminalPreview').innerHTML =
+        promptNormal + `<span style="color:#e6edf3;">git status</span>\n` +
+        `<span style="color:#8b949e;">On branch main — nothing to commit, working tree clean</span>\n\n` +
+        promptAfterErr + `<span class="terminal-cursor"></span>`;
+
+      // 2. Update ~/.zshrc lines 378-386 preview
+      const c = state.colors;
+      document.getElementById('zshrcVarsPreview').textContent =
+`378:  local user_color='%F{${c.user_color}}'
+379:  local at_color='%F{${c.at_color}}'
+380:  local host_color='%F{${c.host_color}}'
+381:  local path_color='%F{${c.path_color}}'
+382:  local time_color='%F{${c.time_color}}'
+383:  local fill_color='%F{${c.fill_color}}'
+384:  local git_color='%F{${c.git_color}}'
+386:  local arrow_color='%F{${c.arrow_color}}%B'`;
+
+      // 3. Build exact sed command for changed variables
+      const lineNumbers = {
+        user_color: 378,
+        at_color: 379,
+        host_color: 380,
+        path_color: 381,
+        time_color: 382,
+        fill_color: 383,
+        git_color: 384,
+        status_color: 385,
+        arrow_color: 386
+      };
+
+      const sedExprs = [];
+      for (const [k, lineNum] of Object.entries(lineNumbers)) {
+        if (c[k] !== state.originalColors[k]) {
+          sedExprs.push(`-e "${lineNum}s/%F{[^}]*}/%F{${c[k]}}/"`);
+        }
+      }
+      if (sedExprs.length === 0) {
+        sedExprs.push(`-e "378s/%F{[^}]*}/%F{${c.user_color}}/"`);
+      }
+
+      const sedCmd = `cp ~/.zshrc ~/.zshrc.backup-$(date +%Y-%m-%d_%H-%M-%S) && sed -i '' ${sedExprs.join(' ')} ~/.zshrc && source ~/.zshrc`;
+      document.getElementById('sedCommandPreview').textContent = sedCmd;
+    }
+
+    function renderFillPresets() {
+      const container = document.getElementById('fillPresetsGallery');
+      container.innerHTML = '';
+
+      FILL_THEMES.forEach((t, idx) => {
+        const card = document.createElement('div');
+        card.className = 'preset-card';
+        card.onclick = () => {
+          state.colors = { ...t.colors };
+          state.lineMode = t.lineMode;
+          updateUI();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        const previewHtml = renderMikeFillPromptHtml(t.colors, t.lineMode, false, 18) + `<span style="color:#e6edf3;">ls -la</span>`;
+        const c = t.colors;
+
+        card.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:0.95rem;">${escapeHtml(t.name)}</strong>
+            <span class="badge ${t.lineMode === 2 ? 'badge-2line' : ''}">${t.lineMode === 2 ? '2 Zeilen mit ───' : '1 Zeile mit ───'}</span>
+          </div>
+          <div style="font-size:0.8rem;color:var(--text-muted);">${escapeHtml(t.desc)}</div>
+          <div class="mini-terminal">${previewHtml}</div>
+          <div class="mini-code">Zeile 378: <strong style="color:#79c0ff">user_color='%F{${c.user_color}}'</strong> | Zeile 380: <strong style="color:#79c0ff">host_color='%F{${c.host_color}}'</strong> | Zeile 381: <strong style="color:#79c0ff">path_color='%F{${c.path_color}}'</strong> | Zeile 386: <strong style="color:#79c0ff">arrow_color='%F{${c.arrow_color}}%B'</strong></div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function showToast(msg, isError = false) {
+      const box = document.getElementById('toastBox');
+      document.getElementById('toastIcon').textContent = isError ? '⚠️' : '✅';
+      document.getElementById('toastText').textContent = msg;
+      box.style.borderColor = isError ? 'var(--danger)' : 'var(--success)';
+      box.classList.add('show');
+      setTimeout(() => box.classList.remove('show'), 4500);
+    }
+
+    async function loadZshrc() {
+      try {
+        const res = await fetch('/api/zshrc');
+        const data = await res.json();
+        if (!data.ok) return;
+
+        if (data.parsed && data.parsed.colorVars) {
+          for (const [k, info] of Object.entries(data.parsed.colorVars)) {
+            if (info && info.value) {
+              state.colors[k] = info.value;
+              state.originalColors[k] = info.value;
+            }
+          }
+        }
+        renderBackups(data.backups || []);
+        updateUI();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function saveColorsToZshrc() {
+      try {
+        const res = await fetch('/api/save-colors', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ colors: state.colors, lineMode: state.lineMode })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          state.originalColors = { ...state.colors };
+          showToast(data.message);
+          renderBackups(data.backups || []);
+          updateUI();
+        } else {
+          showToast(data.error, true);
+        }
+      } catch (e) {
+        showToast('Fehler beim Speichern', true);
+      }
+    }
+
+    async function triggerManualBackup() {
+      const res = await fetch('/api/backup', { method: 'POST' });
+      const data = await res.json();
+      if (data.ok) {
+        showToast(data.message);
+        renderBackups(data.backups || []);
+      }
+    }
+
+    async function restoreBackup(backupPath, backupName) {
+      if (!confirm(`Backup "${backupName}" wiederherstellen?`)) return;
+      const res = await fetch('/api/restore', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ backupPath })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        showToast(data.message);
+        loadZshrc();
+      }
+    }
+
+    function renderBackups(backups) {
+      const container = document.getElementById('backupListContainer');
+      document.getElementById('backupCountBadge').textContent = `${backups.length} Backups`;
+      if (backups.length === 0) {
+        container.innerHTML = `<div style="color:var(--text-muted);font-size:0.82rem;">Noch kein Backup vorhanden. Wird beim Speichern automatisch angelegt.</div>`;
+        return;
+      }
+      container.innerHTML = '';
+      backups.forEach(b => {
+        const row = document.createElement('div');
+        row.className = 'backup-item';
+        const d = new Date(b.createdAt).toLocaleString('de-DE');
+        row.innerHTML = `
+          <div>
+            <div style="font-family:var(--font-mono);color:#79c0ff;font-weight:600;">${escapeHtml(b.name)}</div>
+            <div style="font-size:0.75rem;color:var(--text-muted);">📅 ${d}</div>
+          </div>
+          <button onclick='restoreBackup(${JSON.stringify(b.path)}, ${JSON.stringify(b.name)})'>⏪ Wiederherstellen</button>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function copySedCommand() {
+      const cmd = document.getElementById('sedCommandPreview').textContent;
+      navigator.clipboard.writeText(cmd);
+      showToast('sed-Befehl (inkl. Backup) kopiert!');
+    }
+
+    renderFillPresets();
+    loadZshrc();
+  </script>
+</body>
+</html>
